@@ -16,8 +16,14 @@ X_val_vec = vectorizer.transform(X_val)
 
 
 # 2. train the classifier
-model = LogisticRegression(max_iter=1000000)
+model = LogisticRegression(max_iter=1000)
 model.fit(X_train_vec, y_train)
 predictions = model.predict(X_val_vec)
+print("predictions: ", predictions)
 print("val accuracy:", accuracy_score(y_val, predictions))
+probs = model.predict_proba(X_val_vec)    # one row per sentence, 150 probabilities each
+print(probs.shape)
+confidence = probs.max(axis = 1)
 
+for i in range(5):
+    print(X_val[i], "Predicted:", predictions[i], "| conf: ", round(confidence[i], 2), "| true", y_val[i])
