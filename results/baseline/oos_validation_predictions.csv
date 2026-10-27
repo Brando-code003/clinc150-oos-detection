@@ -1,0 +1,101 @@
+text,intent,predicted_intent,confidence,rejected,final_prediction
+set a warning for when my bank account starts running low,oos,freeze_account,0.07502301448192143,False,freeze_account
+a show on broadway,oos,transactions,0.24026440887630715,False,transactions
+who has the best record in the nfl,oos,who_made_you,0.06258361089631939,False,who_made_you
+how do i find the area of a circle,oos,recipe,0.03007939198428912,True,oos
+how many onions do i have on hand,oos,pto_balance,0.028074689388692578,True,oos
+what is the name of the 13th president,oos,what_song,0.06810060930707044,False,what_song
+show me recent activity in my backyard,oos,transactions,0.16294494343029003,False,transactions
+how long will it take me to pay off my card if i pay an extra $50 a month over the minimum,oos,min_payment,0.11978521490365049,False,min_payment
+does our bank have free notary,oos,travel_notification,0.05541845177553537,False,travel_notification
+what were the top stories this week,oos,where_are_you_from,0.040765604681223026,True,oos
+can i mix antifreeze with water,oos,ingredient_substitution,0.04259151807744462,True,oos
+are any earning reports due,oos,bill_due,0.05173775966505573,False,bill_due
+show me the channel guide,oos,transactions,0.06306344871052569,False,transactions
+is the pnc bank open,oos,travel_notification,0.050708733408360844,False,travel_notification
+where does the power steering fluid go,oos,where_are_you_from,0.04661597280147903,False,where_are_you_from
+when was the last time the president visited floridau,oos,last_maintenance,0.6041731500678079,False,last_maintenance
+how can i keep my windshield from fogging up in winter,oos,food_last,0.04439751586605979,True,oos
+how do i compute the median of a set of numbers,oos,calories,0.03820111068401394,True,oos
+what is happening with brexit right nowu,oos,calculator,0.07473912557359576,False,calculator
+are there any new companies to look out for,oos,travel_alert,0.050210099592961466,False,travel_alert
+can you tell me how to compute price per ounce,oos,what_can_i_ask_you,0.032897373086185996,True,oos
+how to unclog a drain,oos,distance,0.16422982050602872,False,distance
+am kind of busy now,oos,how_busy,0.20369998311747123,False,how_busy
+what new reality shows are there for 2019,oos,travel_suggestion,0.031540100104108584,True,oos
+what is the purpose or benefit of a cash advance,oos,meaning_of_life,0.043926249558088444,True,oos
+how can i root an android phone,oos,find_phone,0.15152902306332056,False,find_phone
+is android better than iphone,oos,calculator,0.027437569786037765,True,oos
+are androids expensive,oos,are_you_a_bot,0.03620396554683175,True,oos
+how long does it take to become an architect,oos,distance,0.4004597643500758,False,distance
+who are some famous living architects,oos,who_made_you,0.08546094189529647,False,who_made_you
+find out for me as to why people get autism,oos,account_blocked,0.06143054615474955,False,account_blocked
+is autism a genetic disease,oos,calculator,0.4841956871193307,False,calculator
+is flu contagious,oos,calculator,0.4841956871193307,False,calculator
+is it true that nicotine is harder to kick than heroin,oos,yes,0.5554575212445774,False,yes
+please inform me on bad habits and overcoming them,oos,travel_notification,0.03326017630103046,True,oos
+are bad habits closely related with addictions,oos,greeting,0.03380366201527777,True,oos
+does hypnosis work to break bad habits,oos,who_do_you_work_for,0.04206140464527903,True,oos
+king of acid,oos,definition,0.028772541255789853,True,oos
+suo2,oos,goodbye,0.018899355677348323,True,oos
+what university in the united states offers the best biomedical engineering program,oos,travel_suggestion,0.03345473860659201,True,oos
+what's the definition of nuclear engineering,oos,definition,0.9266802075707455,False,definition
+when was electrical engineering created,oos,who_made_you,0.04167537995770886,True,oos
+what is naval engineering,oos,calculator,0.7596944728288397,False,calculator
+is it possible to survive in a black hole,oos,distance,0.030179682716767308,True,oos
+where do black holes come from,oos,where_are_you_from,0.10409198014529612,False,where_are_you_from
+what are black holes,oos,restaurant_reviews,0.026682150699426723,True,oos
+what was the final vote count in the brexit referendum,oos,calories,0.037636099514921,True,oos
+can you tell me the latest georgia news,oos,tell_joke,0.020204766078949336,True,oos
+is the brexit finalized yet,oos,order_status,0.03876779385112591,True,oos
+the birds fly with there wings,oos,greeting,0.020240424446570024,True,oos
+how the birds fly,oos,greeting,0.02410493320812489,True,oos
+where does cannabis originate from,oos,where_are_you_from,0.29962698763558293,False,where_are_you_from
+how are my cannabis stocks doing,oos,greeting,0.5695702347659605,False,greeting
+is marijuana addictive,oos,calculator,0.4841956871193307,False,calculator
+should i hit or stay at 17 in blackjack,oos,book_hotel,0.04210492956721337,True,oos
+what game has the best odds at a casino,oos,how_busy,0.022386498343953863,True,oos
+what's the best opening gambit for a game of chess,oos,definition,0.02878713448702205,True,oos
+what side in chess has the general advantage,oos,travel_suggestion,0.026294996671286642,True,oos
+how do i get better at go,oos,how_busy,0.08692766700608848,False,how_busy
+how high does my sat score need to be to get into harvard,oos,credit_score,0.03628202014192729,True,oos
+what'll an education at boulder state college run,oos,restaurant_reservation,0.025109430004982135,True,oos
+what's the average gpa to get into yale,oos,distance,0.04871118056838549,False,distance
+what act score is considered good,oos,credit_score,0.08613704765013583,False,credit_score
+what cryptocurrency gained the most in 2018,oos,travel_suggestion,0.041206606220790386,True,oos
+what's the best crypto to buy in 2019,oos,travel_suggestion,0.09040586653481338,False,travel_suggestion
+how is crypto legal,oos,greeting,0.13733204865139975,False,greeting
+are there any cybersecurity jobs available in pittsburgh,oos,travel_suggestion,0.0653197379526842,False,travel_suggestion
+how many firewalls should i have and what type,oos,measurement_conversion,0.057016043871854306,False,measurement_conversion
+how can i breach a network,oos,spelling,0.07554781559381629,False,spelling
+how does cybersecurity work,oos,who_do_you_work_for,0.13044426340271037,False,who_do_you_work_for
+how many countries in the world are democracies,oos,measurement_conversion,0.09714741691743223,False,measurement_conversion
+is the united states a democracy,oos,calculator,0.026378187497401385,True,oos
+which nations are not democratic,oos,no,0.0973000492129574,False,no
+how does a democracy work,oos,who_do_you_work_for,0.13044426340271037,False,who_do_you_work_for
+please get me my wheelchair,oos,w2,0.08225470257749108,False,w2
+what's the best dog food to feed my puppy,oos,restaurant_suggestion,0.03060487517934218,True,oos
+how do you know when your dog is ill,oos,how_old_are_you,0.10009002392533163,False,how_old_are_you
+what dog breed sold the most in 2018,oos,travel_suggestion,0.03266178109166678,True,oos
+how much food should i feed my cat,oos,income,0.04712990070253371,False,income
+what does it mean if i dream of falling off a building,oos,definition,0.20933478260477548,False,definition
+is it bad to not remember your dreams,oos,reminder,0.0523802048739831,False,reminder
+why do we dream,oos,account_blocked,0.1494597488145366,False,account_blocked
+"do ducks eat meat, vegetables, or both",oos,maybe,0.06660112661822756,False,maybe
+what is the friendliest breed,oos,calculator,0.3705003158284648,False,calculator
+what do geese eat,oos,restaurant_suggestion,0.07690467213084257,False,restaurant_suggestion
+do ducks sleep,oos,travel_suggestion,0.021611123734154487,True,oos
+are over the ear headphones better than in ear headphones,oos,travel_suggestion,0.016814210259045084,True,oos
+what brand of earphones is the best reviewed of 2019,oos,calculator,0.054523872127662285,False,calculator
+are white and brown eggs any different,oos,ingredient_substitution,0.02880242399776823,True,oos
+where do eggs come from,oos,where_are_you_from,0.1955842535487654,False,where_are_you_from
+how can i easily replace a string on my guitar,oos,tire_change,0.018928083971315512,True,oos
+how do you learn how to play electric violin,oos,play_music,0.08256336129464431,False,play_music
+can you give me the standard tuning notes,oos,what_can_i_ask_you,0.02910019571038258,True,oos
+what is the cheapest electric guitar,oos,calculator,0.043021663348315434,True,oos
+you want to know about current time now,oos,time,0.3607462176616623,False,time
+what does it mean to have equality,oos,definition,0.4173534115612174,False,definition
+what site publishes the most fake news,oos,definition,0.0183799277033223,True,oos
+can you tell me some fake news,oos,order,0.030542572657465003,True,oos
+is cnn really fake news,oos,maybe,0.028754656447711018,True,oos
+why is there fake news,oos,account_blocked,0.07185280660762633,False,account_blocked
