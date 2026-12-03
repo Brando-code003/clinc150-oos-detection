@@ -1,0 +1,313 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ---------- packages ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\parskip}{3pt}
+\newcommand{\oos}{OOS}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\best}[1]{\textbf{#1}}
+
+% ======= EDIT THESE TWO LINES BEFORE SUBMITTING =======
+\newcommand{\repourl}{\url{https://github.com/<your-account>/COMP6721-F26-Brand0-code}}
+\newcommand{\commithash}{\texttt{<final commit hash>}}
+% ======================================================
+
+\title{\vspace{-1.2cm}\textbf{Knowing When to Say ``I Don't Know'':\\Intent Classification with Out-of-Scope Rejection on CLINC150}}
+\author{Brandon Konan\\[2pt]
+\small COMP 6721 Applied Artificial Intelligence, Fall 2026 \quad$\cdot$\quad Individual project\\
+\small Project ID: Custom NLP -- CLINC150 out-of-scope detection}
+\date{\small December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}
+\noindent
+A virtual assistant must map each request to one of the intents it supports, and refuse requests it does not support (out-of-scope, \oos{}). A standard classifier always picks a supported intent, so it silently mishandles every \oos{} request. We study this open-set problem on CLINC150 (150 intents, official splits) by crossing two text representations, TF-IDF features and frozen MiniLM sentence embeddings, each with a logistic-regression classifier, with three rejection rules: low confidence, an explicit \oos{} class, and distance to the nearest intent centroid. Every rejection threshold is chosen on validation under a fixed budget (at most 5\% of supported validation requests refused) and the test set is used once. The final system, chosen on validation before testing, combines MiniLM embeddings with an explicit \oos{} class. On test it rejects 87.0\% of \oos{} requests (95\% bootstrap CI 85.0--89.1\%) at 91.5\% in-scope accuracy and AUROC 0.968, and it is significantly better than all other configurations (McNemar $p<0.05$). Without rejection the same model reaches 95.2\% in-scope accuracy but only 77.9\% overall accuracy. Error analysis shows that the remaining false acceptances are mostly \oos{} requests phrased like a supported banking, utility or home task.
+\end{abstract}
+
+% =====================================================================
+\section{Problem and Motivation}
+\label{sec:problem}
+
+\paragraph{Task.} \textbf{Input:} one short English user request (e.g.\ \emph{``what's the spanish word for pasta''}). \textbf{Output:} one of 150 supported intent labels (here \code{translate}), or the decision \oos{} (\emph{``I can't help with that''}).
+
+\paragraph{Why it matters.} A softmax classifier spreads its probability over the known classes only, so a request such as \emph{``what's my current electric bill''} is still mapped to the closest supported intent (\code{bill\_balance}), often with high confidence. For a user this is the worst failure: the assistant confidently does the wrong thing instead of admitting it did not understand. Rejection, however, has a cost: every refused \emph{supported} request is a user turned away. The project therefore studies a trade-off rather than a single accuracy number.
+
+\paragraph{Outcomes.} Treating \oos{} as the positive class, each request ends in one of five outcomes (Fig.~\ref{fig:outcomes}): \emph{correct rejection} (TP), \emph{false acceptance} (FN, an \oos{} request answered anyway), \emph{false rejection} (FP, a supported request refused), and, for accepted supported requests, \emph{correct intent} or \emph{wrong intent}.
+
+\paragraph{Assumptions and constraints.} Single-turn requests with no dialogue history; English only; a fixed, known intent inventory; the set of possible \oos{} requests is open and cannot be enumerated during training. Compute is limited to a laptop CPU (no GPU), which constrained the choice of models (Section~\ref{sec:limits}).
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=*]
+  \item A controlled comparison of 2 representations $\times$ 3 rejection rules, all evaluated with the same shared code and the same rejection budget, so that differences come from the method rather than from the operating point.
+  \item A strict protocol: hyperparameters chosen by 5-fold cross-validation on training data, thresholds and the final configuration chosen on validation, and a single test run.
+  \item An analysis beyond one score: outcome counts for every method, bootstrap confidence intervals, McNemar tests, an ablation of the \oos{}-class decision rule, and a qualitative study of the three error types.
+\end{enumerate}
+
+% =====================================================================
+\section{Background}
+\label{sec:background}
+
+\textbf{Intent classification and CLINC150.} \citet{larson2019} introduced CLINC150 precisely to evaluate \oos{} prediction, and showed that classifiers with high in-scope accuracy can still accept many \oos{} requests. They compared, among others, adding \oos{} as an extra training class and thresholding the classifier's confidence; we adopt both ideas as rejection rules.
+
+\textbf{Confidence-based rejection.} \citet{hendrycks2017} showed that the maximum softmax probability is a simple and strong baseline for detecting out-of-distribution inputs: such inputs tend to receive lower maximum probabilities. This is our first rejection rule.
+
+\textbf{Text representations.} TF-IDF \citep{salton1988} represents a sentence by its words, weighting words that are rare across the corpus more heavily; it captures exact words but not meaning. Sentence-BERT \citep{reimers2019} trains transformer encoders so that semantically similar sentences get nearby vectors. We use \code{all-MiniLM-L6-v2} \citep{minilmcard}, a Sentence-BERT model built on MiniLM \citep{wang2020minilm}, a small distilled transformer that runs on CPU. Because these embeddings form a meaningful geometric space, distance to class centroids becomes a natural third rejection rule.
+
+% =====================================================================
+\section{Dataset and Preprocessing}
+\label{sec:data}
+
+We use the CLINC150 ``plus'' release \citep{larson2019} (file \code{data\_oos\_plus.json}, CC BY 3.0) with its official splits, unchanged (Table~\ref{tab:data}). The 150 intents are grouped into 10 domains (banking, credit cards, kitchen and dining, home, auto and commute, travel, utility, work, small talk, meta); we use this grouping only for error analysis.
+
+\begin{table}[h]
+\centering
+\caption{CLINC150 ``plus'' splits. The in-scope intents are perfectly balanced, but \oos{} requests are rare in training and much more frequent in test.}
+\label{tab:data}
+\begin{tabular}{lrrrr}
+\toprule
+Split & In-scope (per intent) & \oos{} & Total & \oos{} share \\
+\midrule
+Train      & 15{,}000 (100) & 250   & 15{,}250 & 1.6\% \\
+Validation & 3{,}000 (20)   & 100   & 3{,}100  & 3.2\% \\
+Test       & 4{,}500 (30)   & 1{,}000 & 5{,}500 & 18.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Data analysis.} Every intent has exactly 100 training sentences, so a majority-class predictor reaches only $1/150 \approx 0.67\%$ in-scope accuracy. Sentences are short (mean 8.3 words, maximum 28) and already lower-cased, with almost no punctuation. An exact-match check between training and validation sentences found only 3 duplicates, so leakage through repeated sentences is negligible.
+
+\paragraph{Why accuracy alone is misleading.} Because \oos{} is 18.2\% of the test set, a system that never refuses and classifies every supported request perfectly would still reach $4500/5500 = 81.8\%$ overall accuracy while detecting \emph{no} \oos{} request. Conversely, a system that refuses everything reaches 100\% \oos{} recall but 0\% in-scope accuracy. We therefore always report in-scope accuracy and \oos{} recall together (Section~\ref{sec:metrics}).
+
+\paragraph{Preprocessing and leakage prevention.} No text cleaning is needed beyond the tokenisation built into each model. The TF-IDF vocabulary and IDF weights are fitted inside a scikit-learn \code{Pipeline} \citep{pedregosa2011}, so during cross-validation they are re-fitted on each training fold only. MiniLM is frozen (pretrained, never updated), so its embeddings use no information from our labels. The 250 \oos{} training sentences are used only by the explicit-\oos{}-class rule; validation \oos{} sentences are used only to report validation results, never to fit anything.
+
+% =====================================================================
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Classifiers}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Majority baseline}: always predicts the most frequent intent (sanity floor).
+  \item \textbf{TF-IDF + Naive Bayes}: multinomial Naive Bayes on TF-IDF features, a classical text baseline.
+  \item \textbf{TF-IDF + logistic regression (LR)}: TF-IDF with sublinear term frequency, then multinomial LR. The model computes $p(k \mid x) = \mathrm{softmax}(W\phi(x) + b)_k$ over the 150 intents, where $\phi(x)$ is the TF-IDF vector.
+  \item \textbf{MiniLM + LR}: each sentence is encoded by frozen \code{all-MiniLM-L6-v2} into a 384-dimensional, L2-normalised vector $e(x)$, then classified by multinomial LR.
+\end{itemize}
+LR's inverse regularisation strength $C$ (and the TF-IDF n-gram range) are tuned by 5-fold stratified cross-validation on the training set (Section~\ref{sec:setup}).
+
+\subsection{Rejection rules}
+Each rule produces an \oos{} score $s(x)$, where a higher score means ``more likely \oos{}'', and an intent $\hat{y}(x)$ for the accepted case. A request is refused when $s(x) > \tau$, where $\tau$ is chosen on validation.
+\begin{description}[leftmargin=1.2em,style=nextline]
+  \item[M1 -- Confidence {\normalfont\citep{hendrycks2017}}] $s(x) = 1 - \max_k p(k \mid x)$, using the 150-class model; $\hat{y}(x) = \arg\max_k p(k \mid x)$.
+  \item[M2 -- Explicit \oos{} class {\normalfont\citep{larson2019}}] A second model is trained on 151 classes (the 150 intents plus the 250 \oos{} training sentences). $s(x) = p(\text{\oos} \mid x)$, and $\hat{y}(x)$ is the best of the 150 real intents (the \oos{} column is ignored for the intent).
+  \item[M3 -- Nearest centroid (MiniLM only)] For each intent $k$, the centroid $\mu_k$ is the mean training embedding, re-normalised to unit length. $s(x) = 1 - \max_k \cos(e(x), \mu_k)$: a request far from every intent centre is suspicious. The intent comes from the 150-class MiniLM LR. M3 is applied only to MiniLM, whose embedding space is trained so that cosine distance reflects meaning; for sparse TF-IDF vectors this assumption is much weaker.
+\end{description}
+
+% =====================================================================
+\section{Experimental Setup and Metrics}
+\label{sec:setup}
+
+\paragraph{Protocol.} The protocol was fixed before the test set was opened:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Hyperparameters} by 5-fold stratified CV on the 15{,}000 training sentences (seed 42), maximising accuracy. TF-IDF + LR grid: n-grams $\in\{(1,1),(1,2)\}$, $C \in \{10, 100, 300, 1000\}$. MiniLM + LR grid: $C \in \{1, 10, 100, 300, 1000\}$. A first TF-IDF search selected $C=100$ at the edge of the grid $\{1,10,100\}$, so the grid was extended until the optimum was interior.
+  \item \textbf{Thresholds} on validation with a fixed \emph{rejection budget} $\beta = 5\%$: $\tau$ is the 95th percentile of $s(x)$ over the 3{,}000 supported validation requests, so at most 5\% of them are refused. Using the same budget for every method makes the comparison fair: all methods pay roughly the same cost in turned-away users, and we compare how many \oos{} requests each one catches for that cost.
+  \item \textbf{Final configuration} chosen on validation by \oos{} AUROC, before any test evaluation.
+  \item \textbf{Test} run once, with every setting and threshold frozen. Nothing was changed after seeing test results.
+\end{enumerate}
+
+\paragraph{Metrics.}\label{sec:metrics} With $\mathcal{I}$ the supported test requests and $\mathcal{O}$ the \oos{} ones, and $f(x)$ the final decision (an intent or \oos{}):
+\begin{align*}
+\text{In-scope accuracy} &= \tfrac{1}{|\mathcal{I}|}\textstyle\sum_{x\in\mathcal{I}} \mathbf{1}[f(x) = y(x)] \qquad\text{(a refusal counts as an error)},\\
+\text{\oos{} recall} &= \tfrac{1}{|\mathcal{O}|}\textstyle\sum_{x\in\mathcal{O}} \mathbf{1}[f(x) = \text{\oos}],\\
+\text{False-rejection rate} &= \tfrac{1}{|\mathcal{I}|}\textstyle\sum_{x\in\mathcal{I}} \mathbf{1}[f(x) = \text{\oos}].
+\end{align*}
+We also report overall accuracy on all requests and \textbf{AUROC} of the score $s(x)$ with \oos{} as the positive class, which measures how well a rule separates \oos{} from supported requests across \emph{all} thresholds. For closed-set classification (no rejection) we report accuracy and macro-F1. All rejection metrics are computed by one shared function (\code{src/metrics.py}), so every method is scored identically.
+
+\paragraph{Statistical comparison.} Uncertainty is estimated with 1{,}000 bootstrap resamples of the 5{,}500 test requests \citep{efron1993} (95\% percentile intervals). Pairs of systems are compared with the exact McNemar test \citep{mcnemar1947,dietterich1998} on the requests where exactly one of the two systems is correct.
+
+\paragraph{Environment.} Python 3.11, scikit-learn 1.9.1, sentence-transformers 6.2.0, PyTorch 2.14.1 (versions pinned in \code{requirements.txt}); CPU only (Apple MacBook Pro). Encoding all 23{,}850 sentences with MiniLM takes under a minute; the largest CV search takes about 2--3 minutes.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Closed-set classification (validation, no rejection)}
+
+\begin{table}[h]
+\centering
+\caption{In-scope classification without rejection. CV: 5-fold accuracy on training data. Validation: the 3{,}000 supported validation requests.}
+\label{tab:closed}
+\begin{tabular}{lcccc}
+\toprule
+Model & Selected settings & CV acc. & Val.\ acc. & Val.\ macro-F1 \\
+\midrule
+Majority baseline       & --                        & --    & 0.007 & -- \\
+TF-IDF + Naive Bayes    & defaults                  & --    & 0.877 & 0.875 \\
+TF-IDF + LR             & unigrams, $C=100$         & 0.943 & 0.908 & 0.907 \\
+MiniLM + LR             & $C=100$                   & 0.971 & \best{0.956} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both learned representations are far above the majority floor (Table~\ref{tab:closed}). Frozen MiniLM embeddings add 4.8 points of validation accuracy over TF-IDF: they recognise paraphrases that share no words with the training sentences. The CV accuracy is higher than validation accuracy for both models, which suggests that the validation sentences are somewhat harder than the training folds; the ranking, however, is the same.
+
+\subsection{Rejection: validation and test}
+
+\begin{table}[t]
+\centering
+\caption{Rejection results. Each threshold is chosen on validation (at most 5\% of supported validation requests refused) and reused unchanged on test. In-scope accuracy counts refusals as errors. \textbf{Bold}: best per column. $\star$: final system, chosen on validation before the test run.}
+\label{tab:main}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc|ccccc}
+\toprule
+ & & \multicolumn{3}{c|}{Validation} & \multicolumn{5}{c}{Test (single run)} \\
+Repr. & Rule & In-sc.\ acc & \oos{} rec. & AUROC & In-sc.\ acc & \oos{} rec. & Overall & False rej. & AUROC \\
+\midrule
+TF-IDF & M1 confidence & 0.890 & 0.64 & 0.909 & 0.896 & 0.637 & 0.849 & 4.7\% & 0.929 \\
+TF-IDF & M2 \oos{} class & 0.878 & 0.78 & 0.942 & 0.886 & 0.670 & 0.847 & 4.6\% & 0.934 \\
+MiniLM & M1 confidence & \best{0.931} & 0.76 & 0.952 & \best{0.927} & 0.715 & 0.888 & 5.1\% & 0.949 \\
+MiniLM & M2 \oos{} class$^\star$ & 0.920 & \best{0.91} & \best{0.983} & 0.915 & \best{0.870} & \best{0.907} & 4.7\% & \best{0.968} \\
+MiniLM & M3 centroid & 0.917 & 0.89 & 0.982 & 0.918 & 0.811 & 0.898 & \best{4.5\%} & 0.966 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/roc_test.png}
+  \caption{ROC curves on test (\oos{} = positive). The dotted line marks the 5\% false-rejection budget.}
+  \label{fig:roc}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{figures/tradeoff_test.png}
+  \caption{Final system: in-scope accuracy vs \oos{} recall as the threshold varies on test (for discussion only; the red dot is the threshold fixed on validation).}
+  \label{fig:tradeoff}
+\end{subfigure}
+\caption{Separation of \oos{} and supported requests on the test set.}
+\label{fig:curves}
+\end{figure}
+
+Table~\ref{tab:main} gives the main comparison. Four findings stand out.
+
+\textbf{(1) The representation matters most.} For the same rule, MiniLM beats TF-IDF on every test metric: with M1, \oos{} recall rises from 0.637 to 0.715 and in-scope accuracy from 0.896 to 0.927. Embeddings help both decisions at once: they classify paraphrases better \emph{and} give \oos{} requests lower confidence.
+
+\textbf{(2) Learning what \oos{} looks like helps.} With MiniLM, the explicit \oos{} class (M2) catches 87.0\% of test \oos{} requests versus 71.5\% for the confidence rule, at a similar false-rejection rate (4.7\% vs 5.1\%). With TF-IDF the gain is smaller (0.637 to 0.670). A likely explanation is that 250 \oos{} examples cover only a few word patterns, whereas in embedding space an unseen \oos{} request can still lie close to semantically similar \oos{} training examples.
+
+\textbf{(3) The rejection budget transfers from validation to test.} Every method refuses between 4.5\% and 5.1\% of supported test requests, close to the 5\% chosen on validation, and the ranking of methods is identical on validation and test. Fig.~\ref{fig:roc} shows that MiniLM M2 dominates the other curves at the operating point we care about (low false-rejection rate), even though M3's curve is close or slightly higher further to the right.
+
+\textbf{(4) Rejection is necessary.} Without any rejection, the final model's in-scope accuracy is 0.952 but its overall accuracy is only 0.779, because all 1{,}000 \oos{} requests receive a wrong intent. Rejection costs 3.7 points of in-scope accuracy and correctly refuses 870 \oos{} requests, raising overall accuracy to 0.907. Fig.~\ref{fig:tradeoff} shows this trade-off: the validation threshold sits near the ``knee'', where refusing more would cost many supported requests for few additional \oos{} catches.
+
+\subsection{Ablation: decision rule for the \oos{} class}
+For M2 there are two ways to use the 151-class model: plain $\arg\max$ (refuse only when \oos{} is the single most likely class) or thresholding $p(\text{\oos} \mid x)$ under the 5\% budget. On validation with TF-IDF, plain $\arg\max$ reaches only 0.53 \oos{} recall (in-scope accuracy 0.904), while thresholding reaches 0.78 (in-scope accuracy 0.878). Because \oos{} is rare in training, the model rarely makes it the top class; thresholding its probability recovers most of the missed \oos{} requests. All reported M2 results therefore use the threshold.
+
+\subsection{Is the difference real?}
+
+\begin{table}[h]
+\centering
+\caption{Left: 95\% bootstrap intervals on test (1{,}000 resamples). Right: exact McNemar tests of the final system against each alternative: number of test requests where only the final system is correct ($b$) or only the alternative is correct ($c$).}
+\label{tab:stats}
+\begin{tabular}{lcc|rrl}
+\toprule
+Method & \oos{} recall [95\% CI] & In-scope acc.\ [95\% CI] & $b$ & $c$ & $p$-value \\
+\midrule
+TF-IDF M1 & 0.637 [0.605, 0.665] & 0.896 [0.887, 0.905] & 553 & 236 & $3.8\times10^{-30}$ \\
+TF-IDF M2 & 0.670 [0.639, 0.697] & 0.886 [0.876, 0.895] & 565 & 235 & $3.7\times10^{-32}$ \\
+MiniLM M1 & 0.715 [0.684, 0.743] & 0.927 [0.919, 0.934] & 294 & 191 & $3.3\times10^{-6}$ \\
+MiniLM M2$^\star$ & 0.870 [0.850, 0.891] & 0.915 [0.907, 0.923] & -- & -- & -- \\
+MiniLM M3 & 0.811 [0.787, 0.835] & 0.918 [0.909, 0.925] & 226 & 178 & 0.019 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final system is significantly better than every alternative (Table~\ref{tab:stats}). The closest competitor is the centroid rule M3 ($p=0.019$); their \oos{} recall intervals do not overlap, while their in-scope accuracy intervals do. In other words, M2's advantage over M3 comes from catching more \oos{} requests, not from classifying supported requests better. The price of M2 relative to the confidence rule M1 is 1.2 points of in-scope accuracy (0.927 vs 0.915), whose intervals do overlap.
+
+% =====================================================================
+\section{Error Analysis and Limitations}
+\label{sec:errors}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/outcome_matrix_test.pdf}
+\caption{The five outcomes of the final system on the test set, with real counts and one randomly drawn short example each.}
+\label{fig:outcomes}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Outcome counts on test for every method (1{,}000 \oos{} and 4{,}500 supported requests).}
+\label{tab:outcomes}
+\begin{tabular}{lrrrrr}
+\toprule
+ & \multicolumn{2}{c}{\oos{} requests} & \multicolumn{3}{c}{Supported requests} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Method & Correct rej. & False acc. & False rej. & Correct intent & Wrong intent \\
+\midrule
+TF-IDF M1 & 637 & 363 & 210 & 4{,}034 & 256 \\
+TF-IDF M2 & 670 & 330 & 206 & 3{,}988 & 306 \\
+MiniLM M1 & 715 & 285 & 229 & \best{4{,}170} & \best{101} \\
+MiniLM M2$^\star$ & \best{870} & \best{130} & 210 & 4{,}118 & 172 \\
+MiniLM M3 & 811 & 189 & \best{202} & 4{,}129 & 169 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:outcomes} shows where each method fails. M2 has by far the fewest false acceptances (130), but more wrong intents than M1 (172 vs 101). A likely reason is that M1 refuses the supported requests on which the classifier is least confident, which are exactly the ones most likely to receive a wrong intent; M2 refuses requests that look like \oos{}, which does not filter out intent confusions. We examined the three error types of the final system.
+
+\paragraph{False acceptances (130).} The most confident ones are \oos{} requests that are phrased exactly like a supported task: \emph{``what's my current electric bill''} $\to$ \code{bill\_balance}, \emph{``check the status of my amazon orders for me''} $\to$ \code{order\_status}, \emph{``answer the phone''} $\to$ \code{make\_call}, \emph{``please spell check my resume''} $\to$ \code{spelling}. They concentrate in the utility (29), home (26), auto and commute (19), kitchen and dining (14) and banking (11) domains. Many of these sit on the boundary of the intent definitions, so these errors partly reflect the task itself: a model that only sees sentences cannot know that an electric bill is not covered by \code{bill\_balance} unless the training data shows it.
+
+\paragraph{False rejections (210, 4.7\%).} They are spread over all domains (banking 34, small talk 31, kitchen and dining 30). The hardest intents are \code{ingredient\_substitution} (9 of 30 test requests refused), \code{gas\_type}, \code{directions} and \code{order} (7 each). The most confidently refused requests often contain typos or unusual wording: \emph{``what raiting of gas is called for''} (\code{gas\_type}), \emph{``does z used the same plus as we do in the united states''} (\code{plug\_type}), \emph{``how many stars does babbo have''} (\code{restaurant\_reviews}, where the restaurant name is unseen).
+
+\paragraph{Wrong intents (172).} Two thirds (66\%) stay inside the correct domain. The most frequent confusions are near-synonyms: \code{change\_user\_name} $\to$ \code{change\_ai\_name} (5), \code{directions} $\to$ \code{distance} (5), \code{update\_playlist} $\to$ \code{play\_music} (5), \code{redeem\_rewards} $\to$ \code{rewards\_balance} (4). A few look like label noise in the dataset, e.g.\ \emph{``repeat what the weather will be like''} labelled \code{transfer} and predicted \code{weather}.
+
+\paragraph{Validation-to-test drop in \oos{} recall.} Every method loses \oos{} recall on test (final system 0.91 $\to$ 0.87; TF-IDF M2 0.78 $\to$ 0.67), while in-scope accuracy and the false-rejection rate stay stable. Two causes are likely: validation contains only 100 \oos{} requests, so one request changes validation recall by a full point and the estimate is noisy; and the 1{,}000 test \oos{} requests cover a wider variety of topics. The supported-request side, which defines the threshold, has 3{,}000 validation examples and transfers well.
+
+\paragraph{Limitations.}\label{sec:limits}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Scope change: no fine-tuned transformer.} The proposal planned a fine-tuned DistilBERT \citep{sanh2019}. Without reliable GPU access this was not completed; following the fallback stated in the proposal, the stronger method is the frozen MiniLM encoder, which runs on CPU. Fine-tuning would likely improve both intent accuracy and \oos{} separation.
+  \item \textbf{Calibration not evaluated in the final pipeline.} The proposal listed expected calibration error; it was explored only in preliminary experiments and is not part of the final, frozen evaluation, so we make no calibration claims.
+  \item \textbf{Limited \oos{} supervision.} M2 learns \oos{} from 250 training sentences. Its advantage may shrink for \oos{} topics unlike those seen in training, a risk inherent to the open-set setting.
+  \item \textbf{Uncertainty sources.} Results come from one seed and one train/validation/test split. The bootstrap captures test-sampling noise but not variation due to training. Validation \oos{} metrics rest on only 100 examples.
+  \item \textbf{Pretraining overlap.} We did not check whether CLINC150 sentences appear in MiniLM's pretraining data.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion and Next Steps}
+\label{sec:conclusion}
+
+A classifier with 95\% in-scope accuracy still mishandles every request it was not built for. On CLINC150, combining frozen MiniLM sentence embeddings with an explicit \oos{} class, thresholded on validation under a 5\% rejection budget, rejects 87.0\% of \oos{} test requests while keeping 91.5\% in-scope accuracy. The representation was the largest factor (MiniLM beat TF-IDF with every rule), and learning \oos{} explicitly beat confidence thresholding, especially in embedding space. The remaining errors are mostly \oos{} requests that look exactly like supported tasks, and supported requests with typos or unseen names.
+
+With more time we would (i) fine-tune DistilBERT and compare it under the same protocol; (ii) measure calibration and test temperature scaling; (iii) combine the M2 and M3 scores, since they make different errors; (iv) try per-domain thresholds, since false rejections cluster in a few intents; and (v) collect more validation \oos{} examples to make threshold selection more stable.
+
+% =====================================================================
+\section*{Reproducibility}
+Code and results: \repourl{} (commit \commithash). The README lists the exact steps: install \code{requirements.txt}, then run the notebooks \code{01\_data\_analysis} to \code{05\_error\_analysis} in order. Notebook \code{04\_final\_test} holds the frozen settings and performs the single test run, saving \code{results/final\_results.csv} and \code{results/test\_predictions.csv}; \code{05\_error\_analysis} produces every figure and statistic in Sections~\ref{sec:results}--\ref{sec:errors} from these saved files without retraining. Shared metrics: \code{src/metrics.py}. Seed: 42. Pretrained model: \code{sentence-transformers/all-MiniLM-L6-v2} from the Hugging Face Hub. Dataset: CLINC150 \citep{larson2019}, not stored in the repository (download instructions in the README).
+
+\section*{Contribution Statement and Use of AI Tools}
+% >>> CHECK THIS PARAGRAPH: it must describe your real work and follow the course policy on AI use. <<<
+This is an individual project; all components are the author's responsibility. The author defined the problem and evaluation protocol, carried out the data analysis, ran every experiment on his own machine, and reviewed all code and results. AI assistants (Claude by Anthropic and OpenAI Codex) were used as tutors and coding assistants: to explain concepts, debug code, write parts of the implementation (in particular the shared metrics module and the final-test and error-analysis notebooks), and help draft and format this report. All numbers in this report come from the notebooks and saved results in the repository.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

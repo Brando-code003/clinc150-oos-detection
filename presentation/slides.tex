@@ -1,0 +1,275 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% ---------- colours ----------
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{accent}{HTML}{1F6FB4}
+\definecolor{good}{HTML}{2E7D32}
+\definecolor{bad}{HTML}{C62828}
+\definecolor{warn}{HTML}{E08A00}
+\definecolor{soft}{HTML}{EEF3F9}
+\setbeamercolor{frametitle}{bg=ink,fg=white}
+\setbeamercolor{progress bar}{fg=accent,bg=soft}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{block title}{bg=accent,fg=white}
+\setbeamercolor{block body}{bg=soft,fg=ink}
+\setbeamertemplate{frame footer}{CLINC150 out-of-scope detection \;|\; Brandon Konan}
+
+\newcommand{\bignum}[1]{{\Large\bfseries #1}}
+\newcommand{\say}[1]{\textit{``#1''}}
+
+\title{Knowing When to Say ``I Don't Know''}
+\subtitle{Intent classification with out-of-scope rejection on CLINC150}
+\author{Brandon Konan}
+\institute{COMP 6721 Applied Artificial Intelligence \;|\; Fall 2026}
+\date{}
+
+\begin{document}
+
+% =========================================================
+\maketitle
+
+% =========================================================
+\begin{frame}{The problem: an assistant that never says ``I don't know''}
+\begin{columns}[T]
+\begin{column}{0.53\textwidth}
+A voice assistant supports \textbf{150 tasks} (\emph{intents}):\\
+check balance, set alarm, translate, \ldots
+
+\medskip
+A normal classifier \textbf{always} picks one of them, even for requests it was never built for.
+
+\bigskip
+\textbf{Goal:} for each request, either
+\begin{itemize}
+  \item pick the right intent, or
+  \item \alert{refuse} it as \textbf{out-of-scope (OOS)}.
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{block}{An example}
+\small
+\textbf{User:} \say{what's my current electric bill?}\\[4pt]
+\textbf{Assistant:} \textcolor{bad}{runs the task \texttt{bill\_balance}}\\[8pt]
+This request is \textbf{not supported}, but the model answers it confidently anyway.
+\end{block}
+
+\small Two ways to fail:
+\begin{itemize}\footnotesize
+  \item \textcolor{bad}{answer} an OOS request $\to$ wrong action
+  \item \textcolor{bad}{refuse} a supported one $\to$ user turned away
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{The data: CLINC150 \small(Larson et al., 2019)}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Split & Supported & OOS \\
+\midrule
+Train & 15{,}000 & 250 \\
+Validation & 3{,}000 & 100 \\
+Test & 4{,}500 & 1{,}000 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\small 150 intents $\times$ 100 training sentences each.\\
+OOS is only \textbf{1.6\%} of training data.
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{The accuracy trap}
+
+\medskip
+A model that \emph{never} refuses gets\\[4pt]
+\begin{center}
+\bignum{81.8\% accuracy} \\[2pt]
+\small while catching \textbf{0} of the 1{,}000 OOS requests.
+\end{center}
+
+\medskip
+So we always report \textbf{two numbers}:
+\begin{itemize}\small
+  \item \textbf{in-scope accuracy}: supported requests handled correctly
+  \item \textbf{OOS recall}: OOS requests refused
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{The approach: score every request, refuse the suspicious ones}
+\centering
+\begin{tikzpicture}[
+  node distance=0.38cm,
+  box/.style={draw=accent,fill=soft,rounded corners=3pt,align=center,minimum height=1.35cm,text width=2.25cm,font=\footnotesize},
+  arr/.style={-{Stealth[length=2.5mm]},thick,accent}]
+\node[box] (s) {\textbf{Request}\\[2pt]\say{set an alarm for 7}};
+\node[box,right=of s] (r) {\textbf{Representation}\\[2pt]TF-IDF (words)\\ \emph{or} MiniLM (meaning)};
+\node[box,right=of r] (c) {\textbf{Classifier}\\[2pt]logistic\\regression over\\150 intents};
+\node[box,right=of c] (o) {\textbf{OOS score}\\[2pt]how unusual\\is this request?};
+\node[box,right=of o,draw=bad,fill=bad!8] (d) {\textbf{Decision}\\[2pt]score $>$ threshold\\ $\Rightarrow$ refuse};
+\draw[arr] (s)--(r); \draw[arr] (r)--(c); \draw[arr] (c)--(o); \draw[arr] (o)--(d);
+\end{tikzpicture}
+
+\vspace{0.5cm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Three ways to compute the OOS score}
+\begin{enumerate}\small
+  \item[M1] low \textbf{confidence} of the classifier
+  \item[M2] a learned \textbf{``OOS'' class} (from the 250 OOS examples)
+  \item[M3] \textbf{far} from every intent's centre
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Fair rules for every method}
+\begin{itemize}\small
+  \item threshold set on \textbf{validation}: refuse at most \textbf{5\%} of supported requests
+  \item test set used \textbf{once}, nothing changed after
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{Main result: same 5\% cost, very different OOS detection}
+\begin{columns}[c]
+\begin{column}{0.60\textwidth}
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, scale only axis, width=4.3cm, height=4.6cm, bar shift=0pt,
+  xmin=0, xmax=100, bar width=11pt,
+  symbolic y coords={a,b,c,d,e},
+  ytick={a,b,c,d,e}, y dir=reverse,
+  yticklabels={TF-IDF + confidence (M1),TF-IDF + OOS class (M2),MiniLM + confidence (M1),MiniLM + centroid (M3),MiniLM + OOS class (M2)},
+  yticklabel style={font=\small},
+  xlabel={OOS recall on test (\%)}, xlabel style={font=\small},
+  xticklabel style={font=\small},
+  nodes near coords, nodes near coords style={font=\small\bfseries,/pgf/number format/fixed,/pgf/number format/fixed zerofill,/pgf/number format/precision=1},
+  every node near coord/.append style={xshift=1pt},
+  axis lines*=left, xmajorgrids, grid style={gray!25},
+  enlarge y limits=0.15,
+]
+\addplot[fill=gray!45,draw=none] coordinates {
+  (63.7,a) (67.0,b) (71.5,c) (81.1,d)};
+\addplot[fill=accent,draw=none] coordinates {(87.0,e)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.38\textwidth}
+\begin{itemize}
+  \item \textbf{Meaning beats words}: MiniLM is better than TF-IDF with every rule.
+  \item \textbf{Learning what OOS looks like} beats ``low confidence''.
+  \item Best system catches \alert{\textbf{870 / 1{,}000}} OOS requests\\ \small(vs 637 for the baseline).
+  \item Differences are \textbf{significant} \small(McNemar, $p<0.05$).
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{Why refuse at all? The cost is small, the gain is large}
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\centering
+\small Final system (MiniLM + OOS class) on test\\[4pt]
+\begin{tabular}{lcc}
+\toprule
+ & No refusal & With refusal \\
+\midrule
+In-scope accuracy & 95.2\% & 91.5\% \\
+OOS recall & \textcolor{bad}{\textbf{0\%}} & \textcolor{good}{\textbf{87.0\%}} \\
+Overall accuracy & 77.9\% & \textbf{90.7\%} \\
+\bottomrule
+\end{tabular}
+
+\bigskip
+\normalsize
+Give up \textbf{3.7 points} on supported requests\\
+$\Rightarrow$ correctly refuse \textbf{870} unsupported ones.
+
+\medskip
+\small The 5\% budget chosen on validation held on test (4.7\% refused).
+\end{column}
+\begin{column}{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/tradeoff_test.png}\\
+\scriptsize Moving the threshold: refuse more $\to$ catch more OOS, lose more supported requests.
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{What still goes wrong}
+\small
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}
+\begin{block}{{False acceptance (130)}}
+\say{what's my current electric bill}\\$\to$ \texttt{bill\_balance}
+
+\medskip
+\say{answer the phone}\\$\to$ \texttt{make\_call}
+
+\medskip
+OOS requests that \textbf{sound exactly like} a real task.
+\end{block}
+\end{column}
+\begin{column}{0.32\textwidth}
+\begin{block}{{False rejection (210, 4.7\%)}}
+\say{what \textbf{raiting} of gas is called for}\\$\to$ refused (\texttt{gas\_type})
+
+\medskip
+\say{how many stars does \textbf{babbo} have}\\$\to$ refused
+
+\medskip
+\textbf{Typos} and \textbf{unseen names}.
+\end{block}
+\end{column}
+\begin{column}{0.32\textwidth}
+\begin{block}{{Wrong intent (172)}}
+\texttt{change\_user\_name}\\$\leftrightarrow$ \texttt{change\_ai\_name}
+
+\medskip
+\texttt{directions} $\leftrightarrow$ \texttt{distance}
+
+\medskip
+\textbf{Near-synonym} intents:\\ 66\% stay in the right domain.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =========================================================
+\begin{frame}{Takeaways}
+\begin{enumerate}
+  \item \textbf{Accuracy alone is misleading}: never refusing still scores 81.8\%.
+  \item \textbf{Representation matters most}: sentence embeddings (MiniLM) beat word counts (TF-IDF).
+  \item \textbf{Learn OOS explicitly}: an ``OOS'' class beats low-confidence rejection.
+  \item Final system: \alert{\textbf{87\% of OOS refused, 91.5\% in-scope accuracy}}, for 4.7\% of users turned away.
+\end{enumerate}
+
+\bigskip
+\small
+\textbf{Limitations:} no fine-tuned transformer (CPU only); only 100 OOS validation examples; one random seed.\\
+\textbf{Next:} fine-tune DistilBERT, combine M2 + M3 scores, more OOS validation data.
+\end{frame}
+
+% =========================================================
+\begin{frame}[standout]
+Thank you!\\[6pt]
+{\normalsize Questions?}
+\end{frame}
+
+\end{document}
