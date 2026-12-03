@@ -1,3 +1,5 @@
+> **Historical document (Week 8, October 27).** The numbers, notebook names and threshold rule below belong to an earlier pipeline and are superseded by the final results in `../results/final_results.csv` and the final report.
+
 # Week 8 progress checkpoint: CLINC150 intent classification
 
 Updated October 27, 2026. Checkpoint window: October 25-31. Based on Sections 4B and 6 of the supplied COMP6721 Fall 2026 instructions; Moodle remains the official submission record.

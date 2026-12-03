@@ -3,7 +3,12 @@
 A virtual assistant must map a user request to one of **150 supported intents**, and **refuse** requests it does not support ("out-of-scope", OOS).
 
 ## Data
-`data/raw/data_oos_plus.json`: CLINC150, OOS+ version (Larson et al., 2019).
+`data/raw/data_oos_plus.json`: CLINC150, OOS+ version (Larson et al., 2019), public under CC BY 3.0.
+The file is included in this repository (2.4 MB). To download it again from the authors' repository:
+
+```bash
+curl -L -o data/raw/data_oos_plus.json https://raw.githubusercontent.com/clinc/oos-eval/master/data/data_oos_plus.json
+```
 
 | Split | In-scope | OOS |
 |---|---|---|
@@ -49,3 +54,8 @@ Run the notebooks in order:
 | `05_error_analysis` | outcome counts, mistake examples, ROC, trade-off, significance tests, figures |
 
 `src/metrics.py` holds the shared evaluation code. Figures are saved in `docs/figures/`. Seed: 42.
+
+## Report and presentation
+- Final report: `report/COMP6721_Project_Report_Brandon_Konan.pdf` (LaTeX source in `report/`)
+- Slides: `presentation/` (Beamer source, Overleaf-ready)
+- Historical planning documents (proposal, Week 8 checkpoint): `docs/` (see `docs/README.md`)

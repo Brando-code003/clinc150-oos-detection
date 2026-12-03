@@ -1,67 +1,55 @@
 # Speaker script: 6-minute presentation
 
-About 800 words in total, which takes about 6 minutes at a calm pace. Don't read it word for word: learn the **bold** key sentence of each slide, and say the rest in your own words.
+About 750 words, which takes about 6 minutes at a calm pace. Learn the **bold** sentence of each slide; say the rest in your own words. Times are a guide.
 
 ---
 
-## Slide 1: Title (10 s)
-"Hi, I'm Brandon. My project is about teaching an assistant **when to say 'I don't know'**."
+**Title (5 s)**
+"Hi, I'm Brandon. My project is about teaching a chatbot **when to say 'I don't know'**."
 
-## Slide 2: The problem (50 s)
-"A voice assistant supports a fixed list of tasks. Here there are 150, called intents: check my balance, set an alarm, translate a word.
+**1. Why this project? (35 s)**
+"A chatbot supports a fixed list of tasks, here 150, called intents. The problem is that a normal classifier **always** picks one of them, even for requests it was never built for. For example, 'what's my current electric bill?' isn't supported, but the model confidently runs `bill_balance`. **So my goal is: pick the right intent, or refuse the request as out-of-scope.**"
 
-The problem is that a normal classifier **always** picks one of these 150, even when the request has nothing to do with them. For example, 'what's my current electric bill?' is not supported, but the model confidently runs the task `bill_balance`.
+**2. Practical use (30 s)**
+"This matters for any real assistant. A banking chatbot should refuse and hand over to a human instead of doing the wrong thing. A voice assistant should say 'I can't help with that' instead of making the wrong payment. And refused requests show what users want that the system can't do yet. **There are two ways to fail: answering an out-of-scope request, or refusing a real user.**"
 
-**So the goal is: pick the right intent, or refuse the request as out-of-scope, OOS.**
+**3. Dataset (35 s)**
+"I used CLINC150, a public benchmark built for exactly this. It has 150 intents with 100 training sentences each, plus out-of-scope sentences: only 1.6% of training, but 18% of the test set. **This creates a trap: a model that never refuses already gets 81.8% accuracy while catching zero out-of-scope requests.** So accuracy alone is misleading."
 
-And there are two ways to fail: answering an OOS request, which does the wrong thing, or refusing a supported request, which turns a real user away."
+**4. Baseline (30 s)**
+"My baseline is TF-IDF with logistic regression. TF-IDF turns a sentence into numbers based on its words, giving more weight to rare, informative words like 'balance'. Logistic regression then picks the most likely intent. **It reaches 90.8% on supported validation requests**, far above the 0.7% of always guessing the same intent."
 
-## Slide 3: The data (50 s)
-"I used CLINC150, a public benchmark built exactly for this problem. It has 150 intents with 100 training sentences each, plus out-of-scope sentences. OOS is only 1.6% of the training data, but 1,000 of the 5,500 test requests.
+**5. Models: words vs meaning (30 s)**
+"The stronger model is MiniLM, a pretrained transformer that turns each sentence into 384 numbers capturing its **meaning**. 'What's my balance' and 'how much money do I have' share no words, but MiniLM sees they're similar. **I keep the same logistic regression, so only the representation changes**, and accuracy goes from 90.8 to 95.6%."
 
-**This creates a trap: a model that never refuses already gets 81.8% accuracy, while catching zero OOS requests.**
+**6. Models: how it refuses (40 s)**
+"Every system follows this pipeline. After picking the best intent, we compute an out-of-scope score, and if it's above a threshold, we refuse. I compared three ways to compute the score: M1, the model is unsure; M2, a learned 'out-of-scope' class trained on 250 examples; and M3, the request is far from every intent's centre. **That gives a fair grid: two representations times three refusal rules.**"
 
-So accuracy alone is misleading. I always report two numbers: in-scope accuracy, meaning supported requests handled correctly, and OOS recall, meaning the share of OOS requests refused."
+**7. Evaluation metrics (35 s)**
+"I measure in-scope accuracy, where a refusal counts as an error; out-of-scope recall, the share of OOS requests refused; the false-rejection rate; and AUROC. **To keep it fair, every threshold is set on validation so that at most 5% of real users are refused, and the test set is used only once.** I also check significance with bootstrap intervals and McNemar tests."
 
-## Slide 4: The approach (60 s)
-"Every system follows the same pipeline. The sentence is turned into numbers, either with **TF-IDF**, which counts words, or with **MiniLM**, a pretrained model that captures meaning. A logistic regression picks the best of the 150 intents. Then we compute an **OOS score**, and if it's above a threshold, we refuse.
+**8. Results (40 s)**
+"Here are the test results. All methods pay the same cost, about 5% of users refused. **Two lessons: meaning beats words, since MiniLM wins with every rule; and learning what out-of-scope looks like beats just looking at low confidence.** The best system catches 870 out of 1,000 out-of-scope requests, against 637 for the baseline, and the difference is statistically significant."
 
-I compared three ways to compute that score: one, the classifier's confidence is low; two, a learned 'OOS' class trained on 250 OOS examples; three, the request is far from the centre of every intent.
+**9. Is refusing worth it? (30 s)**
+"Without refusal, the same model gets 95.2% on supported requests but 0% out-of-scope recall. **With refusal, we lose 3.7 points on supported requests, and in exchange we correctly refuse 870 unsupported ones**, so overall accuracy rises from 77.9 to 90.7%. The curve shows the trade-off; the red dot is the threshold chosen on validation."
 
-**To keep it fair, every method gets the same rule: the threshold is set on validation so that at most 5% of supported requests are refused, and the test set is used only once.**"
+**10. Error analysis (30 s)**
+"Three errors remain. **False acceptances**: out-of-scope requests that sound like a real task, like 'answer the phone'. **False rejections**: typos or unknown names, like 'raiting' of gas. **Wrong intents**: near-synonyms like changing the user's name versus the assistant's name."
 
-## Slide 5: Main result (60 s)
-"This is the main result, on the test set. All methods pay the same cost, about 5% of users turned away. What changes is how many OOS requests they catch.
+**11. Conclusion (25 s)**
+"To conclude: accuracy alone is misleading, meaning beats words, and learning out-of-scope explicitly works best. **The final system refuses 87% of out-of-scope requests while keeping 91.5% in-scope accuracy.** Limitations: no fine-tuned transformer without a GPU, and only 100 out-of-scope validation examples. Next, I'd fine-tune DistilBERT."
 
-Two clear lessons. First, **meaning beats words**: MiniLM is better than TF-IDF with every rule. Second, **learning what OOS looks like beats just looking at low confidence**.
-
-The best system, MiniLM with an OOS class, catches **870 out of 1,000** OOS requests, compared with 637 for the TF-IDF baseline. A McNemar test shows the differences are statistically significant."
-
-## Slide 6: Why refuse at all? (45 s)
-"Is refusing worth it? Without refusal, the same model gets 95.2% on supported requests, but 0% OOS recall, so only 77.9% overall.
-
-**With refusal, we give up 3.7 points on supported requests, and in exchange we correctly refuse 870 unsupported ones.** Overall accuracy goes up to 90.7%.
-
-The curve on the right shows the trade-off: refuse more, and you catch more OOS but lose more real users. The red dot is the threshold chosen on validation, and its 5% budget held on test."
-
-## Slide 7: What still goes wrong (45 s)
-"There are three types of errors left. **False acceptances**: OOS requests that sound exactly like a real task, like 'answer the phone' going to `make_call`. **False rejections**: supported requests with typos or unknown names, like 'what *raiting* of gas'. And **wrong intents**: near-synonyms like `change_user_name` versus `change_ai_name`; two thirds of these stay in the right domain."
-
-## Slide 8: Takeaways (35 s)
-"To summarize: accuracy alone is misleading; the representation matters most; and learning OOS explicitly works best. **The final system refuses 87% of OOS requests while keeping 91.5% in-scope accuracy.**
-
-The main limitations: I couldn't fine-tune a transformer without a GPU, and validation has only 100 OOS examples. Next steps would be fine-tuning DistilBERT and combining the best two scores."
-
-## Slide 9: Thank you (5 s)
+**Thank you (5 s)**
 "Thank you, I'm happy to take questions."
 
 ---
 
-## Likely questions, with short answers
+## Likely questions (2 minutes of Q&A)
 
-- **Why choose the threshold on validation and not on test?** If I tuned it on test, I'd be fitting my choice to the final exam, so the test score would look better than it really is. Validation is where I'm allowed to make choices.
-- **Why 5%?** It's a business choice: how many real users we accept to turn away. Using the same 5% for every method makes the comparison fair.
-- **Why does OOS recall drop from validation (91%) to test (87%)?** Validation has only 100 OOS examples, so one example changes recall by a full point and the estimate is noisy. The test OOS requests are also more varied.
-- **What does McNemar compare?** Two systems on the same test requests. It only looks at the requests where exactly one of them is right, and checks whether that split is far from 50/50.
-- **Why was MiniLM + OOS class chosen as final?** It had the best AUROC on validation, and I picked it **before** running the test set, so the choice wasn't influenced by test results.
-- **Why not just use accuracy?** Because a model that never refuses gets 81.8% while catching zero OOS requests.
+- **Why set the threshold on validation, not test?** If I tuned on test, I'd fit my choice to the final exam and the score would look better than it is. Validation is where choices are allowed.
+- **Why 5%?** It's a business choice: how many real users we accept to turn away. The same 5% for every method keeps the comparison fair.
+- **Why does OOS recall drop from validation (91%) to test (87%)?** Validation has only 100 OOS examples, so one example moves recall by a full point; the test OOS requests are also more varied.
+- **What does McNemar compare?** Two systems on the same test requests, looking only at requests where exactly one of them is right, and checking whether that split is far from 50/50.
+- **Why was MiniLM + OOS class chosen?** Best validation AUROC, and it was chosen **before** the test run.
+- **Why not fine-tune a transformer?** No GPU; the frozen MiniLM was the CPU fallback planned in the proposal.
